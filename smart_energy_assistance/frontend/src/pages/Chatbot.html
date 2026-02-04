@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Energy Chatbot | Smart Energy</title>
+
+  <!-- Bootstrap -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+
+  <!-- Icons -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
+
+  <!-- Custom CSS -->
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+
+<body class="bg-light">
+
+<!-- NAVBAR -->
+<nav class="navbar navbar-dark bg-dark px-4">
+  <span class="navbar-brand fw-bold">🤖 Smart Energy Assistant</span>
+  <a href="/user" class="btn btn-outline-success btn-sm">Back to Dashboard</a>
+</nav>
+
+<div class="container my-4">
+  <div class="row g-4">
+
+    <!-- CHAT SECTION -->
+    <div class="col-md-8">
+      <div class="card shadow-sm">
+        <div class="card-body">
+
+          <h5 class="fw-bold mb-3">
+            Ask me about energy usage, carbon savings & scheduling
+          </h5>
+
+          <!-- CHAT WINDOW -->
+          <div
+            id="chatWindow"
+            class="border rounded p-3 mb-3"
+            style="height:350px; overflow-y:auto; background:#f8f9fa;"
+          >
+            <div class="alert alert-success">
+              🤖 Hello! I’m your Smart Energy Assistant.<br>
+              Ask me about:
+              <ul class="mb-0">
+                <li>Best time to use appliances</li>
+                <li>Peak load hours</li>
+                <li>Carbon emission reduction</li>
+              </ul>
+            </div>
+          </div>
+
+          <!-- INPUT -->
+          <div class="input-group">
+            <input
+              id="userInput"
+              class="form-control"
+              placeholder="e.g. When can I save maximum power?"
+            >
+            <button class="btn btn-success" onclick="sendMessage()">Send</button>
+          </div>
+
+        </div>
+      </div>
+    </div>
+
+    <!-- FAQ SECTION -->
+    <div class="col-md-4">
+      <div class="card shadow-sm">
+        <div class="card-body">
+
+          <h5 class="fw-bold mb-3">
+            <i class="bi bi-question-circle-fill text-success"></i>
+            Frequently Asked Questions
+          </h5>
+
+          <div class="list-group list-group-flush">
+            <button class="list-group-item list-group-item-action"
+              onclick="faq('When can I save maximum power?')">
+              🔋 When can I save maximum power?
+            </button>
+
+            <button class="list-group-item list-group-item-action"
+              onclick="faq('What is peak load time?')">
+              ⚠️ What is peak load time?
+            </button>
+
+            <button class="list-group-item list-group-item-action"
+              onclick="faq('Best time to use washing machine')">
+              🧺 Best time to use washing machine?
+            </button>
+
+            <button class="list-group-item list-group-item-action"
+              onclick="faq('How to reduce carbon emission?')">
+              🌍 How to reduce carbon emission?
+            </button>
+
+            <button class="list-group-item list-group-item-action"
+              onclick="faq('Which appliances consume most power?')">
+              🔌 Which appliances consume most power?
+            </button>
+          </div>
+
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- JS -->
+<script>
+function sendMessage() {
+  const input = userInput.value.trim();
+  if (!input) return;
+
+  addMessage("You", input, "primary");
+  userInput.value = "";
+
+  setTimeout(() => {
+    const response = mockLLM(input.toLowerCase());
+    addMessage("AI", response, "success");
+  }, 600);
+}
+
+function faq(text) {
+  addMessage("You", text, "primary");
+  setTimeout(() => {
+    addMessage("AI", mockLLM(text.toLowerCase()), "success");
+  }, 400);
+}
+
+function addMessage(sender, text, color) {
+  chatWindow.innerHTML += `
+    <div class="alert alert-${color}">
+      <strong>${sender}:</strong> ${text}
+    </div>
+  `;
+  chatWindow.scrollTop = chatWindow.scrollHeight;
+}
+
+/* ---------------- MOCK LLM LOGIC ---------------- */
+function mockLLM(query) {
+
+  if (query.includes("save")) {
+    return `
+You can save maximum power by using heavy appliances
+between 10 AM and 4 PM when solar energy is available.
+Avoid evening peak hours (6–10 PM).
+    `;
+  }
+
+  if (query.includes("peak")) {
+    return `
+Peak electricity usage occurs between 6 PM and 10 PM.
+This is when demand and carbon emissions are highest.
+    `;
+  }
+
+  if (query.includes("washing")) {
+    return `
+The best time to run a washing machine is between
+10 AM and 4 PM to utilize solar energy efficiently.
+    `;
+  }
+
+  if (query.includes("carbon")) {
+    return `
+To reduce carbon emissions:
+• Shift appliance usage to daytime
+• Use energy-efficient appliances
+• Avoid peak hours
+    `;
+  }
+
+  if (query.includes("most") || query.includes("consume")) {
+    return `
+Appliances like ACs, geysers, washing machines,
+and EV chargers consume the most power.
+    `;
+  }
+
+  return `
+I can help you with:
+• Power saving tips
+• Appliance scheduling
+• Carbon emission reduction
+
+Try clicking a question from the FAQ 👉
+  `;
+}
+</script>
+
+</body>
+</html>

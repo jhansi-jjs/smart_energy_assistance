@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>User Dashboard | Smart Energy</title>
+
+  <!-- Bootstrap -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+
+  <!-- Icons -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
+
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <!-- Custom CSS -->
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+
+<body>
+
+<div class="d-flex">
+
+  <!-- SIDEBAR -->
+  <div class="bg-dark text-light p-3" style="width:260px; min-height:100vh;">
+    <h4 class="fw-bold mb-4">⚡ Smart Energy</h4>
+
+    <ul class="nav nav-pills flex-column gap-2">
+      <li>
+        <button id="nav-dashboard" class="nav-link active text-start"
+          onclick="showSection('dashboard','nav-dashboard')">
+          <i class="bi bi-speedometer2"></i> Dashboard
+        </button>
+      </li>
+      <li>
+        <button id="nav-charts" class="nav-link text-start"
+          onclick="showSection('charts','nav-charts')">
+          <i class="bi bi-bar-chart-fill"></i> Charts
+        </button>
+      </li>
+      <li>
+        <a class="nav-link text-start" href="/chatbot">
+          <i class="bi bi-chat-dots-fill"></i> Chatbot
+        </a>
+      </li>
+      <li class="mt-3">
+        <a href="/" class="nav-link text-danger">
+          <i class="bi bi-box-arrow-left"></i> Logout
+        </a>
+      </li>
+    </ul>
+  </div>
+
+  <!-- MAIN CONTENT -->
+  <div class="flex-grow-1 p-4 bg-light">
+
+    <!-- DASHBOARD -->
+    <div id="dashboard">
+
+      <h3 class="fw-bold mb-3">User Dashboard</h3>
+
+      <!-- PROFILE -->
+      <div class="card shadow-sm mb-4">
+        <div class="card-body">
+          <h5 class="fw-bold mb-3">
+            <i class="bi bi-person-badge-fill text-success"></i> Profile
+          </h5>
+
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label">Name</label>
+              <input id="profileName" class="form-control">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Address</label>
+              <input id="profileAddress" class="form-control">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Community</label>
+              <input class="form-control" value="Community 1" disabled>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">House</label>
+              <input class="form-control" value="House 1" disabled>
+            </div>
+          </div>
+
+          <button class="btn btn-outline-success mt-3" onclick="saveProfile()">
+            Save Profile
+          </button>
+        </div>
+      </div>
+
+      <!-- APPLIANCES -->
+      <div class="row">
+
+        <!-- ADD APPLIANCE -->
+        <div class="col-md-4">
+          <div class="card shadow-sm">
+            <div class="card-body">
+              <h5 class="fw-bold mb-3">Add Appliance</h5>
+
+              <input id="applianceName" class="form-control mb-2" placeholder="Appliance name">
+              <input id="applianceWatts" type="number" class="form-control mb-2" placeholder="Watts">
+              <input id="applianceHours" type="number" class="form-control mb-3" placeholder="Hours / day">
+
+              <button class="btn btn-success w-100" onclick="addAppliance()">
+                Add Appliance
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- APPLIANCE LIST -->
+        <div class="col-md-8">
+          <div class="card shadow-sm">
+            <div class="card-body">
+              <h5 class="fw-bold mb-3">Appliance Usage</h5>
+
+              <table class="table table-striped align-middle">
+                <thead>
+                  <tr>
+                    <th>Name</th>
+                    <th>Energy (Wh)</th>
+                    <th>CO₂ (kg)</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody id="applianceTable"></tbody>
+              </table>
+
+              <div class="row text-center">
+                <div class="col">
+                  <div class="alert alert-success">
+                    Total Energy<br>
+                    <b id="totalEnergy">0</b> Wh
+                  </div>
+                </div>
+                <div class="col">
+                  <div class="alert alert-warning">
+                    Carbon Emission<br>
+                    <b id="totalCarbon">0</b> kg CO₂
+                  </div>
+                </div>
+              </div>
+
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- CHARTS -->
+    <div id="charts" class="d-none">
+      <h3 class="fw-bold mb-3">Energy & Carbon Charts</h3>
+      <div class="row">
+        <div class="col-md-6">
+          <canvas id="energyChart"></canvas>
+        </div>
+        <div class="col-md-6">
+          <canvas id="carbonChart"></canvas>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+/* ---------- CONSTANTS ---------- */
+const EMISSION_FACTOR = 0.82;
+
+/* ---------- DOM ELEMENTS ---------- */
+const totalEnergyEl = document.getElementById("totalEnergy");
+const totalCarbonEl = document.getElementById("totalCarbon");
+
+/* ---------- PROFILE ---------- */
+const defaultProfile = { name: "Demo User", address: "Hyderabad, India" };
+let userProfile = JSON.parse(localStorage.getItem("userProfile")) || defaultProfile;
+
+profileName.value = userProfile.name;
+profileAddress.value = userProfile.address;
+
+function saveProfile() {
+  userProfile.name = profileName.value;
+  userProfile.address = profileAddress.value;
+  localStorage.setItem("userProfile", JSON.stringify(userProfile));
+  alert("Profile saved ✅");
+}
+
+/* ---------- APPLIANCES ---------- */
+let appliances = JSON.parse(localStorage.getItem("appliances")) || [];
+
+function addAppliance() {
+  const name = applianceName.value.trim();
+  const watts = Number(applianceWatts.value);
+  const hours = Number(applianceHours.value);
+
+  if (!name || !watts || !hours) {
+    alert("Fill all fields");
+    return;
+  }
+
+  const energy = watts * hours;
+  const carbon = (energy / 1000) * EMISSION_FACTOR;
+
+  appliances.push({ name, energy, carbon });
+  localStorage.setItem("appliances", JSON.stringify(appliances));
+
+  applianceName.value = applianceWatts.value = applianceHours.value = "";
+  render();
+}
+
+function removeAppliance(index) {
+  appliances.splice(index, 1);
+  localStorage.setItem("appliances", JSON.stringify(appliances));
+  render();
+}
+
+/* ---------- RENDER ---------- */
+let energyChart, carbonChart;
+
+function render() {
+  applianceTable.innerHTML = "";
+
+  let totalEnergyVal = 0;
+  let totalCarbonVal = 0;
+
+  appliances.forEach((a, i) => {
+    totalEnergyVal += a.energy;
+    totalCarbonVal += a.carbon;
+
+    applianceTable.innerHTML += `
+      <tr>
+        <td>${a.name}</td>
+        <td>${a.energy}</td>
+        <td>${a.carbon.toFixed(2)}</td>
+        <td>
+          <button class="btn btn-sm btn-danger" onclick="removeAppliance(${i})">❌</button>
+        </td>
+      </tr>
+    `;
+  });
+
+  totalEnergyEl.textContent = totalEnergyVal;
+  totalCarbonEl.textContent = totalCarbonVal.toFixed(2);
+
+  updateCharts();
+}
+
+/* ---------- CHARTS ---------- */
+function updateCharts() {
+  const labels = appliances.map(a => a.name);
+  const energyData = appliances.map(a => a.energy);
+  const carbonData = appliances.map(a => a.carbon);
+
+  if (energyChart) energyChart.destroy();
+  if (carbonChart) carbonChart.destroy();
+
+  energyChart = new Chart(document.getElementById("energyChart"), {
+    type: "bar",
+    data: {
+      labels,
+      datasets: [{ label: "Energy (Wh)", data: energyData }]
+    }
+  });
+
+  carbonChart = new Chart(document.getElementById("carbonChart"), {
+    type: "pie",
+    data: {
+      labels,
+      datasets: [{ label: "CO₂ (kg)", data: carbonData }]
+    }
+  });
+}
+
+/* ---------- NAV ---------- */
+function showSection(section, btnId) {
+  dashboard.classList.add("d-none");
+  charts.classList.add("d-none");
+
+  document.getElementById(section).classList.remove("d-none");
+
+  document.querySelectorAll(".nav-link").forEach(b => b.classList.remove("active"));
+  document.getElementById(btnId).classList.add("active");
+}
+
+/* ---------- INIT ---------- */
+render();
+</script>
+
+</body>
+</html>

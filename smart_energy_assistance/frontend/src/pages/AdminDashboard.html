@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Admin Dashboard | Smart Energy</title>
+
+  <!-- Bootstrap -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+
+<body class="bg-light">
+
+<!-- NAVBAR -->
+<nav class="navbar navbar-dark bg-dark px-4">
+  <span class="navbar-brand fw-bold">🛠️ Admin Dashboard – Smart Energy</span>
+  <a href="/" class="btn btn-outline-danger btn-sm">Logout</a>
+</nav>
+
+<!-- MAIN LAYOUT -->
+<div class="container-fluid">
+  <div class="row">
+
+    <!-- 🔵 LEFT SIDEBAR -->
+    <div class="col-md-3 bg-dark text-light p-4" style="min-height:100vh;">
+      <h5 class="fw-bold mb-4">⚡ Energy Management</h5>
+
+      <label class="form-label">☀️ Solar Energy (kWh)</label>
+      <input id="solarInput" type="number" class="form-control mb-3" value="40">
+
+      <label class="form-label">💨 Wind Energy (kWh)</label>
+      <input id="windInput" type="number" class="form-control mb-3" value="25">
+
+      <button class="btn btn-success w-100 mb-3" onclick="analyzeEnergy()">
+        Analyze Energy
+      </button>
+
+      <div class="alert alert-info" id="energySummary">
+        Enter renewable input to analyze demand.
+      </div>
+
+      <div class="alert alert-warning d-none" id="energySuggestion"></div>
+    </div>
+
+    <!-- 🟢 RIGHT DASHBOARD -->
+    <div class="col-md-9 p-4">
+
+      <!-- CONTROLS -->
+      <div class="row mb-3 align-items-end">
+        <div class="col-md-3">
+          <label class="form-label fw-bold">Community</label>
+          <select id="communitySelect" class="form-select" onchange="loadHouseData()">
+            <option value="1">Community 1</option>
+            <option value="2">Community 2</option>
+            <option value="3">Community 3</option>
+            <option value="4">Community 4</option>
+            <option value="5">Community 5</option>
+          </select>
+        </div>
+
+        <div class="col-md-3">
+          <label class="form-label fw-bold">House</label>
+          <select id="houseSelect" class="form-select" onchange="loadHouseData()">
+            <option value="1">House 1</option>
+            <option value="2">House 2</option>
+            <option value="3">House 3</option>
+            <option value="4">House 4</option>
+            <option value="5">House 5</option>
+          </select>
+        </div>
+
+        <div class="col-md-6 text-end">
+          <button class="btn btn-outline-primary me-2" onclick="showOverallUsage()">📋 Overall Usage</button>
+          <button class="btn btn-success" onclick="toggleGraphs()">📊 Show Graphs</button>
+        </div>
+      </div>
+
+      <!-- HOUSE TABLE -->
+      <div class="card shadow-sm mb-4">
+        <div class="card-body">
+          <h5 class="fw-bold mb-3">🏠 Selected House Usage</h5>
+          <table class="table table-striped">
+            <thead>
+              <tr>
+                <th>User</th>
+                <th>Appliances</th>
+                <th>Energy (Wh)</th>
+                <th>Carbon (kg)</th>
+              </tr>
+            </thead>
+            <tbody id="houseTable"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- OVERALL -->
+      <div id="overallSection" class="card shadow-sm mb-4 d-none">
+        <div class="card-body">
+          <h5 class="fw-bold mb-3">📋 Overall Community Usage</h5>
+          <table class="table table-bordered">
+            <thead class="table-dark">
+              <tr>
+                <th>Community</th>
+                <th>House</th>
+                <th>Energy (Wh)</th>
+                <th>Carbon (kg)</th>
+              </tr>
+            </thead>
+            <tbody id="overallTable"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- GRAPHS -->
+      <div id="graphSection" class="card shadow-sm d-none">
+        <div class="card-body">
+          <h5 class="fw-bold mb-3">📊 Appliance-wise Community Graphs</h5>
+          <div class="row">
+            <div class="col-md-6"><canvas id="energyChart"></canvas></div>
+            <div class="col-md-6"><canvas id="carbonChart"></canvas></div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script>
+const EMISSION_FACTOR = 0.82;
+
+/* ---------------- DEMO USER DATA (REAL + NORMALIZED) ---------------- */
+const realUserAppliances = JSON.parse(localStorage.getItem("appliances")) || [];
+
+/*
+ Normalize appliance names:
+ - trim spaces
+ - convert to uppercase
+ - merge energies if same appliance appears multiple times
+*/
+const realApplianceMap = {};
+
+realUserAppliances.forEach(a => {
+  const normalizedName = a.name.trim().toUpperCase();
+
+  if (!realApplianceMap[normalizedName]) {
+    realApplianceMap[normalizedName] = 0;
+  }
+
+  realApplianceMap[normalizedName] += a.energy;
+});
+
+/* ---------------- DATA MODEL ---------------- */
+const data = {};
+
+// create demo structure
+for (let c = 1; c <= 5; c++) {
+  data[c] = {};
+  for (let h = 1; h <= 5; h++) {
+
+    // REAL USER → Community 1, House 1
+    if (c === 1 && h === 1 && Object.keys(realApplianceMap).length > 0) {
+      data[c][h] = {
+        user: "Demo User (Real)",
+        appliances: realApplianceMap
+      };
+    } else {
+      // simulated houses (already normalized)
+      data[c][h] = {
+        user: `User C${c}H${h}`,
+        appliances: {
+          FAN: Math.floor(Math.random() * 500 + 200),
+          AC: Math.floor(Math.random() * 800 + 300)
+        }
+      };
+    }
+  }
+}
+
+/* ---------------- HOUSE VIEW ---------------- */
+function loadHouseData() {
+  overallSection.classList.add("d-none");
+
+  const c = communitySelect.value;
+  const h = houseSelect.value;
+  const house = data[c][h];
+
+  const applianceNames = Object.keys(house.appliances);
+  const energy = Object.values(house.appliances).reduce((a, b) => a + b, 0);
+  const carbon = (energy / 1000) * EMISSION_FACTOR;
+
+  houseTable.innerHTML = `
+    <tr>
+      <td>${house.user}</td>
+      <td>${applianceNames.join(", ")}</td>
+      <td>${energy}</td>
+      <td>${carbon.toFixed(2)}</td>
+    </tr>
+  `;
+}
+
+/* ---------------- OVERALL ---------------- */
+function showOverallUsage() {
+  overallSection.classList.remove("d-none");
+  overallTable.innerHTML = "";
+
+  for (let c in data) {
+    for (let h in data[c]) {
+      const house = data[c][h];
+      const energy = Object.values(house.appliances).reduce((a, b) => a + b, 0);
+      const carbon = (energy / 1000) * EMISSION_FACTOR;
+
+      overallTable.innerHTML += `
+        <tr>
+          <td>Community ${c}</td>
+          <td>House ${h}</td>
+          <td>${energy}</td>
+          <td>${carbon.toFixed(2)}</td>
+        </tr>
+      `;
+    }
+  }
+}
+
+/* ---------------- GRAPHS ---------------- */
+let energyChart, carbonChart;
+
+function toggleGraphs() {
+  graphSection.classList.toggle("d-none");
+  if (!graphSection.classList.contains("d-none")) {
+    drawCommunityApplianceCharts(communitySelect.value);
+  }
+}
+
+function drawCommunityApplianceCharts(communityId) {
+  const applianceEnergy = {};
+
+  for (let h in data[communityId]) {
+    Object.entries(data[communityId][h].appliances).forEach(([app, energy]) => {
+      applianceEnergy[app] = (applianceEnergy[app] || 0) + energy;
+    });
+  }
+/* 🔵 ENERGY MANAGEMENT LOGIC (ADD) */
+function analyzeEnergy() {
+  const solar = Number(document.getElementById("solarInput").value);
+  const wind = Number(document.getElementById("windInput").value);
+  const totalInput = solar + wind;
+
+  let totalDemand = 0;
+  const c = document.getElementById("communitySelect").value;
+
+  for (let h in data[c]) {
+    totalDemand += Object.values(data[c][h].appliances)
+      .reduce((a, b) => a + b, 0);
+  }
+
+  document.getElementById("energySummary").innerHTML = `
+    Renewable Input: <b>${totalInput} kWh</b><br>
+    Community Demand: <b>${(totalDemand / 1000).toFixed(2)} kWh</b>
+  `;
+
+  const suggestion = document.getElementById("energySuggestion");
+  suggestion.classList.remove("d-none");
+
+  if (totalInput * 1000 < totalDemand) {
+    suggestion.innerHTML =
+      "⚠️ Demand exceeds supply. Shift AC, EV charging, and washing machines to daytime.";
+  } else {
+    suggestion.innerHTML =
+      "✅ Renewable energy sufficient. Encourage daytime usage to reduce wastage.";
+  }
+}
+
+  const labels = Object.keys(applianceEnergy);
+  const energyValues = Object.values(applianceEnergy);
+  const carbonValues = energyValues.map(e => (e / 1000) * EMISSION_FACTOR);
+
+  if (energyChart) energyChart.destroy();
+  if (carbonChart) carbonChart.destroy();
+
+  energyChart = new Chart(energyChartEl, {
+    type: "bar",
+    data: {
+      labels,
+      datasets: [{
+        label: "Energy (Wh)",
+        data: energyValues,
+        backgroundColor: "#198754"
+      }]
+    }
+  });
+
+  carbonChart = new Chart(carbonChartEl, {
+    type: "pie",
+    data: {
+      labels,
+      datasets: [{
+        label: "Carbon (kg)",
+        data: carbonValues
+      }]
+    }
+  });
+}
+
+const energyChartEl = document.getElementById("energyChart");
+const carbonChartEl = document.getElementById("carbonChart");
+
+/* INIT */
+loadHouseData();
+</script>
+
+
+</body>
+</html>
